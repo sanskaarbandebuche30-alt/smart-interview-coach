@@ -4,11 +4,26 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  LineChart,
+  Line,
+  CartesianGrid,
   XAxis,
   YAxis,
   Tooltip,
   Cell,
 } from "recharts";
+import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
+import {
+  collection,
+  addDoc,
+  getDocs,
+  deleteDoc,
+  doc,
+  query,
+  where,
+  orderBy,
+} from "firebase/firestore";
+import { auth, googleProvider, db } from "./services/firebase";
 import { generateQuestions, evaluateAnswers } from "./services/gemini";
 import { extractTextFromPDF } from "./services/pdfReader";
 import { speakText, stopSpeaking, startListening } from "./utils/speech";
@@ -19,6 +34,12 @@ import {
   clearHistory,
 } from "./utils/history";
 import LandingPage from "./components/LandingPage";
+import StudentHub from "./components/StudentHub";
+import ResumeATS from "./components/ResumeATS";
+import ResumeBuilder from "./components/ResumeBuilder";
+import DashboardStats from "./components/DashboardStats";
+import JobVacancies from "./components/JobVacancies";
+import InterviewBot from "./components/InterviewBot";
 import {
   Sparkles,
   Play,
@@ -38,6 +59,14 @@ import {
   Home,
   Clock,
   Trash2,
+  BookOpen,
+  FileSearch,
+  FileText,
+  LogIn,
+  LogOut,
+  Building2,
+  TrendingUp,
+  Bot,
 } from "lucide-react";
 
 const pageVariants = {
@@ -59,6 +88,33 @@ const QUICK_ROLES = [
   "HR / General Fresher",
 ];
 
+const COMPANY_STYLES = [
+  "General Tech",
+  "TCS / Infosys / Service-Based",
+  "Product-Based (FAANG Style)",
+  "Fast-Paced Startup",
+];
+
+const ASKED_KEY = "ai_interview_asked_questions_v2";
+
+function loadAskedQuestions() {
+  try {
+    return JSON.parse(localStorage.getItem(ASKED_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function saveAskedQuestions(newQuestions) {
+  try {
+    const prev = loadAskedQuestions();
+    const merged = [...prev, ...newQuestions].slice(-40);
+    localStorage.setItem(ASKED_KEY, JSON.stringify(merged));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function formatTime(sec) {
   const m = String(Math.floor(sec / 60)).padStart(2, "0");
   const s = String(sec % 60).padStart(2, "0");
@@ -66,9 +122,12 @@ function formatTime(sec) {
 }
 
 export default function App() {
-  const [step, setStep] = useState("home"); // "home" | "setup" | "interview" | "result" | "history"
+  const [step, setStep] = useState("home"); // "home" | "features" | "setup" | "bot" | "interview" | "result" | "history" | "student" | "ats" | "builder" | "jobs"
+  const [user, setUser] = useState(null);
+
   const [jobRole, setJobRole] = useState("Frontend Developer");
   const [difficulty, setDifficulty] = useState("Medium");
+  const [companyStyle, setCompanyStyle] = useState("General Tech");
   const [resumeText, setResumeText] = useState("");
   const [pdfName, setPdfName] = useState("");
 
@@ -83,8 +142,47 @@ export default function App() {
 
   const [result, setResult] = useState(null);
   const [historyList, setHistoryList] = useState(() => getHistory());
+  const [savedNotesCount, setSavedNotesCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Firebase Auth listener + Cloud History & Notes Count Sync
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      setUser(currentUser);
+      if (currentUser) {
+        try {
+          const q = query(
+            collection(db, "interview_history"),
+            where("uid", "==", currentUser.uid),
+            orderBy("createdAt", "desc")
+          );
+          const snap = await getDocs(q);
+          const cloudData = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setHistoryList(cloudData);
+        } catch (err) {
+          console.error("Cloud history load error:", err);
+          setHistoryList(getHistory());
+        }
+
+        try {
+          const notesQuery = query(
+            collection(db, "student_notes"),
+            where("uid", "==", currentUser.uid)
+          );
+          const notesSnap = await getDocs(notesQuery);
+          setSavedNotesCount(notesSnap.size);
+        } catch (err) {
+          console.error("Notes count load error:", err);
+          setSavedNotesCount(0);
+        }
+      } else {
+        setHistoryList(getHistory());
+        setSavedNotesCount(0);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
 
   // Live question timer during interview
   useEffect(() => {
@@ -95,6 +193,26 @@ export default function App() {
     }, 1000);
     return () => clearInterval(interval);
   }, [step, currentIndex]);
+
+  const handleLogin = async () => {
+    setError("");
+    try {
+      await signInWithPopup(auth, googleProvider);
+      setStep("home");
+    } catch (err) {
+      console.error(err);
+      setError("Google login mein problem aayi. Please dobara try karein.");
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      setStep("home");
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const handlePdfUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -114,7 +232,15 @@ export default function App() {
     setError("");
     setLoading(true);
     try {
-      const qs = await generateQuestions(resumeText, jobRole, difficulty);
+      const previousQuestions = loadAskedQuestions();
+      const qs = await generateQuestions(
+        resumeText,
+        jobRole,
+        difficulty,
+        companyStyle,
+        previousQuestions
+      );
+      saveAskedQuestions(qs);
       setQuestions(qs);
       setCurrentIndex(0);
       setAnswers([]);
@@ -176,14 +302,37 @@ export default function App() {
       try {
         const evalData = await evaluateAnswers(jobRole, updatedAnswers);
         setResult(evalData);
-        const updatedHist = saveInterview({
+
+        const newRecord = {
           jobRole,
           difficulty,
+          companyStyle,
           overallScore: evalData.overallScore,
           technicalScore: evalData.technicalScore,
           communicationScore: evalData.communicationScore,
-        });
-        setHistoryList(updatedHist);
+          date: new Date().toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          }),
+          createdAt: Date.now(),
+        };
+
+        if (user) {
+          try {
+            const docRef = await addDoc(collection(db, "interview_history"), {
+              uid: user.uid,
+              ...newRecord,
+            });
+            setHistoryList((prev) => [{ id: docRef.id, ...newRecord }, ...prev]);
+          } catch (cloudErr) {
+            console.error("Cloud save failed, using localStorage:", cloudErr);
+            setHistoryList(saveInterview(newRecord));
+          }
+        } else {
+          setHistoryList(saveInterview(newRecord));
+        }
+
         setStep("result");
       } catch (err) {
         console.error(err);
@@ -191,6 +340,34 @@ export default function App() {
       } finally {
         setLoading(false);
       }
+    }
+  };
+
+  const handleDeleteHistory = async (id) => {
+    if (user) {
+      try {
+        await deleteDoc(doc(db, "interview_history", id));
+        setHistoryList((prev) => prev.filter((item) => item.id !== id));
+      } catch (err) {
+        console.error(err);
+      }
+    } else {
+      setHistoryList(deleteHistoryItem(id));
+    }
+  };
+
+  const handleClearHistory = async () => {
+    if (user) {
+      try {
+        await Promise.all(
+          historyList.map((item) => deleteDoc(doc(db, "interview_history", item.id)))
+        );
+        setHistoryList([]);
+      } catch (err) {
+        console.error(err);
+      }
+    } else {
+      setHistoryList(clearHistory());
     }
   };
 
@@ -208,6 +385,15 @@ export default function App() {
       ]
     : [];
 
+  const progressChartData = [...historyList]
+    .reverse()
+    .map((item, idx) => ({
+      session: `#${idx + 1}`,
+      Overall: item.overallScore,
+      Technical: item.technicalScore,
+      Communication: item.communicationScore,
+    }));
+
   return (
     <div className="relative min-h-screen flex flex-col bg-[#050814] text-white font-sans overflow-hidden">
       {/* Ambient Background Glow Orbs + Cyber Grid */}
@@ -218,66 +404,157 @@ export default function App() {
       </div>
 
       {/* Navbar */}
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#080e21]/80 backdrop-blur-xl px-4 md:px-8 py-3.5 flex items-center justify-between">
-        <button onClick={goHome} className="flex items-center gap-2.5 cursor-pointer text-left">
+      <header className="no-print sticky top-0 z-20 border-b border-white/10 bg-[#080e21]/80 backdrop-blur-xl px-4 md:px-8 py-3.5 flex items-center justify-between gap-2">
+        <button onClick={goHome} className="flex items-center gap-2.5 cursor-pointer text-left shrink-0">
           <div className="p-2 rounded-xl bg-gradient-to-br from-cyan-400 to-violet-600 shadow-lg shadow-cyan-500/25">
             <Sparkles className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h1 className="text-base md:text-lg font-bold tracking-tight leading-none">
+            <h1 className="text-sm md:text-lg font-bold tracking-tight leading-none">
               AI Smart{" "}
               <span className="bg-gradient-to-r from-cyan-400 to-violet-400 bg-clip-text text-transparent">
                 Interview Coach
               </span>
             </h1>
             <p className="hidden sm:block text-[11px] text-slate-400 mt-0.5">
-              Personalized Mock Interview Platform
+              Career & Student Performance Platform
             </p>
           </div>
         </button>
 
-        <nav className="flex items-center gap-2">
+        <nav className="flex items-center gap-1 md:gap-2">
           <button
             onClick={goHome}
-            className={`px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
+            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
               step === "home"
                 ? "bg-white/15 text-white"
                 : "text-slate-300 hover:bg-white/10"
             }`}
           >
             <Home className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Home</span>
+            <span className="hidden md:inline">{user ? "Dashboard" : "Home"}</span>
           </button>
+
           <button
             onClick={() => {
               stopSpeaking();
               setError("");
               setStep("setup");
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
-              step === "setup"
+            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
+              step === "setup" || step === "bot"
                 ? "bg-cyan-500/20 text-cyan-300 border border-cyan-400/30"
                 : "text-slate-300 hover:bg-white/10"
             }`}
           >
             <Play className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Start</span>
+            <span className="hidden md:inline">Interview</span>
           </button>
+
+          <button
+            onClick={() => {
+              stopSpeaking();
+              setError("");
+              setStep("jobs");
+            }}
+            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
+              step === "jobs"
+                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                : "text-slate-300 hover:bg-white/10"
+            }`}
+          >
+            <Briefcase className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Jobs</span>
+          </button>
+
+          <button
+            onClick={() => {
+              stopSpeaking();
+              setError("");
+              setStep("student");
+            }}
+            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
+              step === "student"
+                ? "bg-sky-500/20 text-sky-300 border border-sky-400/30"
+                : "text-slate-300 hover:bg-white/10"
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Hub</span>
+          </button>
+
+          <button
+            onClick={() => {
+              stopSpeaking();
+              setError("");
+              setStep("ats");
+            }}
+            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
+              step === "ats"
+                ? "bg-teal-500/20 text-teal-300 border border-teal-400/30"
+                : "text-slate-300 hover:bg-white/10"
+            }`}
+          >
+            <FileSearch className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">ATS</span>
+          </button>
+
+          <button
+            onClick={() => {
+              stopSpeaking();
+              setError("");
+              setStep("builder");
+            }}
+            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
+              step === "builder"
+                ? "bg-amber-500/20 text-amber-300 border border-amber-400/30"
+                : "text-slate-300 hover:bg-white/10"
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Builder</span>
+          </button>
+
           <button
             onClick={() => {
               stopSpeaking();
               setError("");
               setStep("history");
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
+            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
               step === "history"
                 ? "bg-violet-500/20 text-violet-300 border border-violet-400/30"
                 : "text-slate-300 hover:bg-white/10"
             }`}
           >
             <History className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">History</span>
+            <span className="hidden md:inline">History</span>
           </button>
+
+          {user ? (
+            <button
+              onClick={handleLogout}
+              title={`Logged in as ${user.displayName || user.email} (Click to Logout)`}
+              className="ml-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-red-500/20 text-slate-200 hover:text-red-300 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition"
+            >
+              {user.photoURL && (
+                <img
+                  src={user.photoURL}
+                  alt="profile"
+                  className="w-4 h-4 rounded-full"
+                />
+              )}
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <button
+              onClick={handleLogin}
+              className="ml-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-teal-400 text-[#050814] font-bold text-xs flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Login</span>
+            </button>
+          )}
         </nav>
       </header>
 
@@ -298,15 +575,77 @@ export default function App() {
         </AnimatePresence>
 
         <AnimatePresence mode="wait">
-          {/* LANDING / HOME PAGE */}
-          {step === "home" && (
+          {/* HOME: LOGGED-IN USER = PERFORMANCE DASHBOARD | NEW/GUEST USER = FEATURES INFO LANDING */}
+          {step === "home" &&
+            (user ? (
+              <div key="dashboard-home" className="space-y-4">
+                <DashboardStats
+                  user={user}
+                  historyList={historyList}
+                  savedNotesCount={savedNotesCount}
+                  onNavigate={(target) => {
+                    stopSpeaking();
+                    setError("");
+                    setStep(target);
+                  }}
+                />
+                <div className="text-center">
+                  <button
+                    onClick={() => setStep("features")}
+                    className="text-xs text-slate-400 hover:text-cyan-300 underline-offset-4 hover:underline cursor-pointer transition"
+                  >
+                    Explore all platform features →
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <LandingPage
+                key="landing-home"
+                historyCount={historyList.length}
+                onStart={() => setStep("setup")}
+                onOpenHistory={() => setStep("history")}
+              />
+            ))}
+
+          {/* MANUAL FEATURES VIEW */}
+          {step === "features" && (
             <LandingPage
-              key="home"
+              key="features-view"
               historyCount={historyList.length}
               onStart={() => setStep("setup")}
               onOpenHistory={() => setStep("history")}
             />
           )}
+
+          {/* LIVE AI INTERVIEWER BOT */}
+          {step === "bot" && (
+            <InterviewBot
+              key="bot"
+              jobRole={jobRole}
+              difficulty={difficulty}
+              companyStyle={companyStyle}
+            />
+          )}
+
+          {/* COMPANY VACANCIES & APPLY HUB */}
+          {step === "jobs" && (
+            <JobVacancies
+              key="jobs"
+              onPracticeRole={(roleName) => {
+                setJobRole(roleName);
+                setStep("setup");
+              }}
+            />
+          )}
+
+          {/* STUDENT PERFORMANCE & NOTES HUB */}
+          {step === "student" && <StudentHub key="student" user={user} />}
+
+          {/* RESUME ATS SCORE CHECKER */}
+          {step === "ats" && <ResumeATS key="ats" />}
+
+          {/* COMPANY-STYLE RESUME BUILDER */}
+          {step === "builder" && <ResumeBuilder key="builder" />}
 
           {/* SETUP PAGE */}
           {step === "setup" && (
@@ -323,7 +662,7 @@ export default function App() {
                   Configure Your Mock Interview
                 </h2>
                 <p className="text-slate-400 text-sm mt-2">
-                  Target role select karein aur optional PDF resume upload karein.
+                  Har baar naye non-repeating real-world questions generate honge.
                 </p>
               </div>
 
@@ -351,7 +690,7 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-5">
                   <div>
                     <label className="flex items-center gap-1.5 text-sm font-medium text-slate-200 mb-2">
                       <Briefcase className="w-4 h-4 text-cyan-400" /> Target Job Role
@@ -377,6 +716,23 @@ export default function App() {
                       <option value="Easy">Easy (Fresher / Beginner)</option>
                       <option value="Medium">Medium (Intermediate)</option>
                       <option value="Hard">Hard (Advanced)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="flex items-center gap-1.5 text-sm font-medium text-slate-200 mb-2">
+                      <Building2 className="w-4 h-4 text-violet-400" /> Company Style
+                    </label>
+                    <select
+                      value={companyStyle}
+                      onChange={(e) => setCompanyStyle(e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl bg-[#070d1d]/90 border border-white/10 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 focus:outline-none text-sm transition"
+                    >
+                      {COMPANY_STYLES.map((style) => (
+                        <option key={style} value={style}>
+                          {style}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -423,7 +779,7 @@ export default function App() {
                   {loading ? (
                     <>
                       <Loader2 className="w-5 h-5 animate-spin" />
-                      Generating Questions...
+                      Generating Unique Questions...
                     </>
                   ) : (
                     <>
@@ -431,6 +787,21 @@ export default function App() {
                       Start Interview Now
                     </>
                   )}
+                </motion.button>
+
+                <motion.button
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.985 }}
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
+                    setError("");
+                    setStep("bot");
+                  }}
+                  className="w-full mt-3 py-3.5 rounded-2xl bg-white/5 hover:bg-violet-500/20 border border-violet-400/30 text-violet-200 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition"
+                >
+                  <Bot className="w-4 h-4" />
+                  Try Live AI Interviewer Bot (Voice + Instant Check)
                 </motion.button>
               </div>
             </motion.div>
@@ -569,7 +940,7 @@ export default function App() {
                   <div>
                     <h2 className="text-2xl md:text-3xl font-bold">Interview Score Card</h2>
                     <p className="text-sm text-slate-400 mt-0.5">
-                      {jobRole} • {difficulty} Level
+                      {jobRole} • {difficulty} Level • {companyStyle}
                     </p>
                   </div>
                   <div className="no-print flex items-center gap-2">
@@ -687,7 +1058,7 @@ export default function App() {
             </motion.div>
           )}
 
-          {/* HISTORY DASHBOARD */}
+          {/* CLOUD HISTORY & PROGRESS CHART */}
           {step === "history" && (
             <motion.div
               key="history"
@@ -701,12 +1072,14 @@ export default function App() {
                 <div>
                   <h2 className="text-2xl md:text-3xl font-bold">Interview History</h2>
                   <p className="text-sm text-slate-400 mt-0.5">
-                    Aapke pichle completed mock interviews ke scores
+                    {user
+                      ? "Synced with Firebase Cloud Firestore"
+                      : "Local history (Google Login karke cloud mein sync karein)"}
                   </p>
                 </div>
                 {historyList.length > 0 && (
                   <button
-                    onClick={() => setHistoryList(clearHistory())}
+                    onClick={handleClearHistory}
                     className="px-3.5 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-300 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -714,6 +1087,35 @@ export default function App() {
                   </button>
                 )}
               </div>
+
+              {progressChartData.length >= 2 && (
+                <div className="p-5 rounded-3xl bg-white/[0.04] border border-white/10 space-y-3">
+                  <div className="flex items-center gap-2 text-sm font-bold text-cyan-300">
+                    <TrendingUp className="w-4 h-4" />
+                    Performance Progress Over Time
+                  </div>
+                  <div className="h-56 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={progressChartData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                        <XAxis dataKey="session" stroke="#94a3b8" fontSize={12} />
+                        <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={12} />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: "#0f172a",
+                            border: "1px solid rgba(255,255,255,0.1)",
+                            borderRadius: "10px",
+                            color: "#fff",
+                          }}
+                        />
+                        <Line type="monotone" dataKey="Overall" stroke="#06b6d4" strokeWidth={2.5} dot={{ r: 4 }} />
+                        <Line type="monotone" dataKey="Technical" stroke="#8b5cf6" strokeWidth={2} dot={{ r: 3 }} />
+                        <Line type="monotone" dataKey="Communication" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              )}
 
               {historyList.length === 0 ? (
                 <div className="p-12 rounded-3xl bg-white/[0.04] border border-white/10 text-center space-y-4">
@@ -752,7 +1154,7 @@ export default function App() {
                           Comm: {item.communicationScore}%
                         </span>
                         <button
-                          onClick={() => setHistoryList(deleteHistoryItem(item.id))}
+                          onClick={() => handleDeleteHistory(item.id)}
                           title="Delete entry"
                           className="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 cursor-pointer transition"
                         >
@@ -770,9 +1172,9 @@ export default function App() {
 
       {/* Footer */}
       <footer className="no-print border-t border-white/10 bg-[#080e21]/60 py-5 px-4 text-center text-xs text-slate-400">
-        AI-Based Smart Interview Coach • Developed by{" "}
+        AI-Based Smart Interview Coach v3.5 • Developed by{" "}
         <span className="text-slate-200 font-medium">
-          Sanskaar Bandebuche, Yogita Samargade, Ayushi Parbate & Vaishnavi Parbate
+          Sanskar Bandebuche, Yogita Samargade, Ayushi Parbate & Vaishnavi Parbate
         </span>
       </footer>
     </div>

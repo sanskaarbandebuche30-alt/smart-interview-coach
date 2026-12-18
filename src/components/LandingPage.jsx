@@ -62,7 +62,7 @@ const steps = [
 ];
 
 const team = [
-  { name: "Sanskaar Bandebuche", role: "Team Lead & AI Integration", badge: "Lead" },
+  { name: "Sanskar Bandebuche", role: "Team Lead & AI Integration", badge: "Lead" },
   { name: "Yogita Samargade", role: "Frontend & UI/UX Design", badge: "UI/UX" },
   { name: "Ayushi Parbate", role: "Testing & Quality Assurance", badge: "QA" },
   { name: "Vaishnavi Parbate", role: "Documentation & Presentation", badge: "Docs" },
