@@ -95,6 +95,18 @@ const COMPANY_STYLES = [
   "Fast-Paced Startup",
 ];
 
+const PROTECTED_STEPS = [
+  "setup",
+  "bot",
+  "interview",
+  "result",
+  "history",
+  "student",
+  "ats",
+  "builder",
+  "jobs",
+];
+
 const ASKED_KEY = "ai_interview_asked_questions_v2";
 
 function loadAskedQuestions() {
@@ -122,7 +134,8 @@ function formatTime(sec) {
 }
 
 export default function App() {
-  const [step, setStep] = useState("home"); // "home" | "features" | "setup" | "bot" | "interview" | "result" | "history" | "student" | "ats" | "builder" | "jobs"
+  const [step, setStep] = useState("home"); // "home" | "features" | "login-required" | "setup" | "bot" | "interview" | "result" | "history" | "student" | "ats" | "builder" | "jobs"
+  const [pendingStep, setPendingStep] = useState(null);
   const [user, setUser] = useState(null);
 
   const [jobRole, setJobRole] = useState("Frontend Developer");
@@ -145,6 +158,18 @@ export default function App() {
   const [savedNotesCount, setSavedNotesCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Central Auth Gate navigation helper
+  const navigateTo = (targetStep) => {
+    stopSpeaking();
+    setError("");
+    if (PROTECTED_STEPS.includes(targetStep) && !user) {
+      setPendingStep(targetStep);
+      setStep("login-required");
+      return;
+    }
+    setStep(targetStep);
+  };
 
   // Firebase Auth listener + Cloud History & Notes Count Sync
   useEffect(() => {
@@ -179,6 +204,8 @@ export default function App() {
       } else {
         setHistoryList(getHistory());
         setSavedNotesCount(0);
+        // Logout hone par protected page se wapas home par bhej dein
+        setStep((prev) => (PROTECTED_STEPS.includes(prev) ? "home" : prev));
       }
     });
     return () => unsubscribe();
@@ -198,7 +225,8 @@ export default function App() {
     setError("");
     try {
       await signInWithPopup(auth, googleProvider);
-      setStep("home");
+      setStep(pendingStep || "home");
+      setPendingStep(null);
     } catch (err) {
       console.error(err);
       setError("Google login mein problem aayi. Please dobara try karein.");
@@ -208,6 +236,7 @@ export default function App() {
   const handleLogout = async () => {
     try {
       await signOut(auth);
+      setPendingStep(null);
       setStep("home");
     } catch (err) {
       console.error(err);
@@ -374,6 +403,7 @@ export default function App() {
   const goHome = () => {
     stopSpeaking();
     setError("");
+    setPendingStep(null);
     setStep("home");
   };
 
@@ -436,11 +466,7 @@ export default function App() {
           </button>
 
           <button
-            onClick={() => {
-              stopSpeaking();
-              setError("");
-              setStep("setup");
-            }}
+            onClick={() => navigateTo("setup")}
             className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
               step === "setup" || step === "bot"
                 ? "bg-cyan-500/20 text-cyan-300 border border-cyan-400/30"
@@ -452,11 +478,7 @@ export default function App() {
           </button>
 
           <button
-            onClick={() => {
-              stopSpeaking();
-              setError("");
-              setStep("jobs");
-            }}
+            onClick={() => navigateTo("jobs")}
             className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
               step === "jobs"
                 ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
@@ -468,11 +490,7 @@ export default function App() {
           </button>
 
           <button
-            onClick={() => {
-              stopSpeaking();
-              setError("");
-              setStep("student");
-            }}
+            onClick={() => navigateTo("student")}
             className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
               step === "student"
                 ? "bg-sky-500/20 text-sky-300 border border-sky-400/30"
@@ -484,11 +502,7 @@ export default function App() {
           </button>
 
           <button
-            onClick={() => {
-              stopSpeaking();
-              setError("");
-              setStep("ats");
-            }}
+            onClick={() => navigateTo("ats")}
             className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
               step === "ats"
                 ? "bg-teal-500/20 text-teal-300 border border-teal-400/30"
@@ -500,11 +514,7 @@ export default function App() {
           </button>
 
           <button
-            onClick={() => {
-              stopSpeaking();
-              setError("");
-              setStep("builder");
-            }}
+            onClick={() => navigateTo("builder")}
             className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
               step === "builder"
                 ? "bg-amber-500/20 text-amber-300 border border-amber-400/30"
@@ -516,11 +526,7 @@ export default function App() {
           </button>
 
           <button
-            onClick={() => {
-              stopSpeaking();
-              setError("");
-              setStep("history");
-            }}
+            onClick={() => navigateTo("history")}
             className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
               step === "history"
                 ? "bg-violet-500/20 text-violet-300 border border-violet-400/30"
@@ -575,7 +581,7 @@ export default function App() {
         </AnimatePresence>
 
         <AnimatePresence mode="wait">
-          {/* HOME: LOGGED-IN USER = PERFORMANCE DASHBOARD | NEW/GUEST USER = FEATURES INFO LANDING */}
+          {/* HOME: LOGGED-IN USER = PERFORMANCE DASHBOARD | GUEST = FEATURES INFO LANDING */}
           {step === "home" &&
             (user ? (
               <div key="dashboard-home" className="space-y-4">
@@ -583,11 +589,7 @@ export default function App() {
                   user={user}
                   historyList={historyList}
                   savedNotesCount={savedNotesCount}
-                  onNavigate={(target) => {
-                    stopSpeaking();
-                    setError("");
-                    setStep(target);
-                  }}
+                  onNavigate={navigateTo}
                 />
                 <div className="text-center">
                   <button
@@ -602,8 +604,8 @@ export default function App() {
               <LandingPage
                 key="landing-home"
                 historyCount={historyList.length}
-                onStart={() => setStep("setup")}
-                onOpenHistory={() => setStep("history")}
+                onStart={() => navigateTo("setup")}
+                onOpenHistory={() => navigateTo("history")}
               />
             ))}
 
@@ -612,13 +614,48 @@ export default function App() {
             <LandingPage
               key="features-view"
               historyCount={historyList.length}
-              onStart={() => setStep("setup")}
-              onOpenHistory={() => setStep("history")}
+              onStart={() => navigateTo("setup")}
+              onOpenHistory={() => navigateTo("history")}
             />
           )}
 
-          {/* LIVE AI INTERVIEWER BOT */}
-          {step === "bot" && (
+          {/* LOGIN REQUIRED GATE */}
+          {step === "login-required" && (
+            <motion.div
+              key="login-required"
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="max-w-md mx-auto mt-10 p-8 rounded-3xl bg-white/[0.04] backdrop-blur-2xl border border-cyan-400/30 text-center space-y-5 shadow-2xl"
+            >
+              <div className="mx-auto w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-400 to-violet-600 flex items-center justify-center shadow-lg shadow-cyan-500/25">
+                <LogIn className="w-8 h-8 text-white" />
+              </div>
+              <div className="space-y-2">
+                <h2 className="text-2xl font-extrabold">Login Required</h2>
+                <p className="text-sm text-slate-400">
+                  Is feature ko use karne aur apna data safely cloud mein save rakhne ke liye pehle Google se Login karein.
+                </p>
+              </div>
+              <button
+                onClick={handleLogin}
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-teal-400 hover:from-cyan-300 hover:to-teal-300 text-[#050814] font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer transition shadow-lg shadow-cyan-500/25"
+              >
+                <LogIn className="w-4 h-4" />
+                Continue with Google
+              </button>
+              <button
+                onClick={goHome}
+                className="text-xs text-slate-400 hover:text-white cursor-pointer transition"
+              >
+                ← Back to Home Info
+              </button>
+            </motion.div>
+          )}
+
+          {/* LIVE AI INTERVIEWER BOT (Protected) */}
+          {user && step === "bot" && (
             <InterviewBot
               key="bot"
               jobRole={jobRole}
@@ -627,28 +664,28 @@ export default function App() {
             />
           )}
 
-          {/* COMPANY VACANCIES & APPLY HUB */}
-          {step === "jobs" && (
+          {/* COMPANY VACANCIES & APPLY HUB (Protected) */}
+          {user && step === "jobs" && (
             <JobVacancies
               key="jobs"
               onPracticeRole={(roleName) => {
                 setJobRole(roleName);
-                setStep("setup");
+                navigateTo("setup");
               }}
             />
           )}
 
-          {/* STUDENT PERFORMANCE & NOTES HUB */}
-          {step === "student" && <StudentHub key="student" user={user} />}
+          {/* STUDENT PERFORMANCE & NOTES HUB (Protected) */}
+          {user && step === "student" && <StudentHub key="student" user={user} />}
 
-          {/* RESUME ATS SCORE CHECKER */}
-          {step === "ats" && <ResumeATS key="ats" />}
+          {/* RESUME ATS SCORE CHECKER (Protected) */}
+          {user && step === "ats" && <ResumeATS key="ats" />}
 
-          {/* COMPANY-STYLE RESUME BUILDER */}
-          {step === "builder" && <ResumeBuilder key="builder" />}
+          {/* COMPANY-STYLE RESUME BUILDER (Protected) */}
+          {user && step === "builder" && <ResumeBuilder key="builder" />}
 
-          {/* SETUP PAGE */}
-          {step === "setup" && (
+          {/* SETUP PAGE (Protected) */}
+          {user && step === "setup" && (
             <motion.div
               key="setup"
               variants={pageVariants}
@@ -793,22 +830,18 @@ export default function App() {
                   whileHover={{ scale: 1.01 }}
                   whileTap={{ scale: 0.985 }}
                   type="button"
-                  onClick={() => {
-                    stopSpeaking();
-                    setError("");
-                    setStep("bot");
-                  }}
+                  onClick={() => navigateTo("bot")}
                   className="w-full mt-3 py-3.5 rounded-2xl bg-white/5 hover:bg-violet-500/20 border border-violet-400/30 text-violet-200 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition"
                 >
                   <Bot className="w-4 h-4" />
-                  Try Live AI Interviewer Bot (Voice + Instant Check)
+                  Try Live AI Interviewer Bot (Voice + Text Input)
                 </motion.button>
               </div>
             </motion.div>
           )}
 
-          {/* INTERVIEW ROOM */}
-          {step === "interview" && (
+          {/* INTERVIEW ROOM (Protected) */}
+          {user && step === "interview" && (
             <motion.div
               key="interview"
               variants={pageVariants}
@@ -925,8 +958,8 @@ export default function App() {
             </motion.div>
           )}
 
-          {/* RESULT & ANALYTICS */}
-          {step === "result" && result && (
+          {/* RESULT & ANALYTICS (Protected) */}
+          {user && step === "result" && result && (
             <motion.div
               key="result"
               variants={pageVariants}
@@ -952,7 +985,7 @@ export default function App() {
                       Print / PDF
                     </button>
                     <button
-                      onClick={() => setStep("setup")}
+                      onClick={() => navigateTo("setup")}
                       className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-medium flex items-center gap-2 cursor-pointer transition"
                     >
                       <RotateCcw className="w-4 h-4" />
@@ -1058,8 +1091,8 @@ export default function App() {
             </motion.div>
           )}
 
-          {/* CLOUD HISTORY & PROGRESS CHART */}
-          {step === "history" && (
+          {/* CLOUD HISTORY & PROGRESS CHART (Protected) */}
+          {user && step === "history" && (
             <motion.div
               key="history"
               variants={pageVariants}
@@ -1072,9 +1105,7 @@ export default function App() {
                 <div>
                   <h2 className="text-2xl md:text-3xl font-bold">Interview History</h2>
                   <p className="text-sm text-slate-400 mt-0.5">
-                    {user
-                      ? "Synced with Firebase Cloud Firestore"
-                      : "Local history (Google Login karke cloud mein sync karein)"}
+                    Synced with Firebase Cloud Firestore
                   </p>
                 </div>
                 {historyList.length > 0 && (
@@ -1124,7 +1155,7 @@ export default function App() {
                     Abhi tak koi interview record nahi hai. Apna pehla mock interview start karein!
                   </p>
                   <button
-                    onClick={() => setStep("setup")}
+                    onClick={() => navigateTo("setup")}
                     className="px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-[#050814] font-bold text-sm cursor-pointer transition"
                   >
                     Start Interview
@@ -1174,7 +1205,7 @@ export default function App() {
       <footer className="no-print border-t border-white/10 bg-[#080e21]/60 py-5 px-4 text-center text-xs text-slate-400">
         AI-Based Smart Interview Coach v3.5 • Developed by{" "}
         <span className="text-slate-200 font-medium">
-          Sanskar Bandebuche, Yogita Samargade, Ayushi Parbate & Vaishnavi Parbate
+          Sanskaar Bandebuche, Yogita Samargade, Ayushi Parbate & Vaishnavi Parbate
         </span>
       </footer>
     </div>

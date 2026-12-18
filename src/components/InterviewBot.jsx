@@ -13,6 +13,7 @@ import {
   Sparkles,
   CheckCircle2,
   Clock,
+  Send,
 } from "lucide-react";
 import { evaluateLiveAnswer } from "../services/gemini";
 import { speakText, stopSpeaking, startListening } from "../utils/speech";
@@ -39,6 +40,7 @@ export default function InterviewBot({
   const [askedQuestions, setAskedQuestions] = useState([
     `Namaste! Welcome to your ${jobRole} interview. Let's begin. Please tell me about yourself and your strongest project.`,
   ]);
+  const [textAnswer, setTextAnswer] = useState("");
   const [latestFeedback, setLatestFeedback] = useState(null);
   const [scoresHistory, setScoresHistory] = useState([]);
   const [error, setError] = useState("");
@@ -83,14 +85,13 @@ export default function InterviewBot({
       }
       setCameraOn(true);
     } catch {
-      setError("Camera permission nahi mili. Aap bina camera ke bhi voice interview de sakte hain.");
+      setError("Camera permission nahi mili. Aap bina camera ke bhi interview de sakte hain.");
     }
   };
 
   const speakQuestion = (text) => {
     setStatus("speaking");
     speakText(text);
-    // Estimate speaking duration so status returns to idle smoothly
     const estimatedMs = Math.max(2500, Math.min(9000, text.length * 65));
     setTimeout(() => {
       setStatus((prev) => (prev === "speaking" ? "idle" : prev));
@@ -136,7 +137,7 @@ export default function InterviewBot({
           setStatus("idle");
           return;
         }
-        await processVoiceAnswer(spokenAnswer.trim());
+        await processAnswer(spokenAnswer.trim());
       },
       () => {
         setStatus((prev) => (prev === "listening" ? "idle" : prev));
@@ -154,7 +155,22 @@ export default function InterviewBot({
     }
   };
 
-  const processVoiceAnswer = async (spokenAnswer) => {
+  // Text answer submit handler
+  const handleTextSubmit = async (e) => {
+    e?.preventDefault();
+    const cleaned = textAnswer.trim();
+    if (!cleaned || status === "thinking") return;
+
+    if (status === "listening") {
+      recRef.current?.stop();
+    }
+    stopSpeaking();
+    setTextAnswer("");
+    await processAnswer(cleaned);
+  };
+
+  // Common processor for both Voice & Text answers
+  const processAnswer = async (answerText) => {
     setStatus("thinking");
     setError("");
     try {
@@ -163,7 +179,7 @@ export default function InterviewBot({
         difficulty,
         companyStyle,
         question: currentQuestion,
-        answer: spokenAnswer,
+        answer: answerText,
         askedQuestions,
       });
 
@@ -175,12 +191,12 @@ export default function InterviewBot({
       setCurrentQuestion(res.nextQuestion);
       setAskedQuestions((prev) => [...prev, res.nextQuestion]);
 
-      // Speak short feedback + next question
+      // AI always replies in Voice
       const voiceReply = `${res.clarityFeedback} Next question: ${res.nextQuestion}`;
       speakQuestion(voiceReply);
     } catch (err) {
       console.error(err);
-      setError("Network busy tha. Please Mic dabakar dobara answer bolein.");
+      setError("Network busy tha. Please dobara Mic se bolein ya Text send karein.");
       setStatus("idle");
     }
   };
@@ -217,13 +233,13 @@ export default function InterviewBot({
         <div className="space-y-2">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-cyan-500/15 border border-cyan-400/30 text-cyan-300">
             <Sparkles className="w-3.5 h-3.5" />
-            Voice-Only Live Interview Room
+            Live AI Voice Interview (Voice + Text Input)
           </span>
           <h2 className="text-2xl md:text-4xl font-extrabold">
             Ready to Join the Call?
           </h2>
           <p className="text-slate-400 text-sm max-w-md mx-auto">
-            {jobRole} • {difficulty} • {companyStyle}. Yeh bilkul real voice interview hoga — koi text chat nahi.
+            {jobRole} • {difficulty} • {companyStyle}. AI bot voice mein sawal puchegi — aap bolkar (Voice) ya type karke (Text) answer de sakte hain.
           </p>
         </div>
 
@@ -231,7 +247,7 @@ export default function InterviewBot({
           onClick={handleStartCall}
           className="px-8 py-4 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-[#050814] font-extrabold text-sm md:text-base shadow-xl shadow-emerald-500/25 cursor-pointer transition"
         >
-          Join Voice Interview Now
+          Join Live Interview Now
         </button>
       </motion.div>
     );
@@ -268,6 +284,7 @@ export default function InterviewBot({
           onClick={() => {
             setScoresHistory([]);
             setLatestFeedback(null);
+            setTextAnswer("");
             setCallEnded(false);
             setCallStarted(false);
           }}
@@ -308,7 +325,7 @@ export default function InterviewBot({
       </div>
 
       {/* Main Video Tiles Stage */}
-      <div className="relative p-5 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-5 min-h-[380px] items-center">
+      <div className="relative p-5 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-5 min-h-[360px] items-center">
         {/* AI Interviewer Tile */}
         <div className="relative h-72 md:h-80 rounded-2xl bg-gradient-to-br from-[#0f172a] to-[#081229] border border-cyan-500/25 flex flex-col items-center justify-center gap-4 overflow-hidden">
           {status === "speaking" && (
@@ -336,11 +353,10 @@ export default function InterviewBot({
                 ? "Evaluating your answer..."
                 : status === "listening"
                 ? "Listening to you..."
-                : "Waiting for your answer"}
+                : "Waiting for your answer (Voice or Text)"}
             </p>
           </div>
 
-          {/* Minimal Audio Bars when speaking */}
           {status === "speaking" && (
             <div className="flex items-end gap-1 h-5">
               {[0.4, 1, 0.6, 0.9, 0.5].map((h, i) => (
@@ -399,7 +415,7 @@ export default function InterviewBot({
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mx-5 mb-4 px-4 py-2.5 rounded-xl bg-cyan-500/10 border border-cyan-400/25 flex flex-wrap items-center justify-between gap-2 text-xs"
+            className="mx-5 mb-3 px-4 py-2.5 rounded-xl bg-cyan-500/10 border border-cyan-400/25 flex flex-wrap items-center justify-between gap-2 text-xs"
           >
             <span className="text-cyan-200 font-semibold">
               Last Answer — Communication: {latestFeedback.communicationScore}% • Tech:{" "}
@@ -415,6 +431,29 @@ export default function InterviewBot({
           {error}
         </p>
       )}
+
+      {/* Optional Text Answer Input Bar */}
+      <form
+        onSubmit={handleTextSubmit}
+        className="mx-5 mb-3 flex items-center gap-2"
+      >
+        <input
+          type="text"
+          value={textAnswer}
+          onChange={(e) => setTextAnswer(e.target.value)}
+          disabled={status === "thinking"}
+          placeholder="Type your answer here (ya neeche Mic button se bolein)..."
+          className="flex-1 px-4 py-3 rounded-xl bg-[#050814]/90 border border-white/10 focus:border-cyan-400 focus:outline-none text-sm text-white placeholder:text-slate-500 disabled:opacity-50"
+        />
+        <button
+          type="submit"
+          disabled={status === "thinking" || !textAnswer.trim()}
+          className="px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-400 to-teal-400 hover:from-cyan-300 hover:to-teal-300 text-[#050814] font-bold text-xs flex items-center gap-1.5 cursor-pointer transition disabled:opacity-50"
+        >
+          <Send className="w-4 h-4" />
+          <span className="hidden sm:inline">Send</span>
+        </button>
+      </form>
 
       {/* Bottom Video-Call Control Bar */}
       <div className="px-5 py-4 border-t border-white/10 bg-[#080e21]/95 flex items-center justify-center gap-3 md:gap-5">
