@@ -5,78 +5,140 @@
 }
 
 body {
-  background-color: #050814;
-  color: #f8fafc;
+  margin: 0;
+  background-color: #030712;
+  color: #ffffff;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, sans-serif;
   overflow-x: hidden;
-  font-family: Inter, system-ui, -apple-system, sans-serif;
 }
 
-/* Modern subtle cyber-grid overlay */
-.bg-grid-pattern {
+/* ===== Modern Aurora Mesh & Dot-Grid Theme ===== */
+.bg-aurora-mesh {
+  background-color: #030712;
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 48px 48px;
+    radial-gradient(at 15% 15%, rgba(6, 182, 212, 0.24) 0px, transparent 50%),
+    radial-gradient(at 85% 10%, rgba(139, 92, 246, 0.26) 0px, transparent 50%),
+    radial-gradient(at 50% 90%, rgba(20, 184, 166, 0.2) 0px, transparent 55%);
+  background-size: 160% 160%;
+  animation: auroraShift 16s ease-in-out infinite alternate;
 }
 
-/* Animated aurora / mesh orbs */
-@keyframes floatSlow {
-  0%, 100% {
-    transform: translate(0px, 0px) scale(1);
-  }
-  50% {
-    transform: translate(20px, -30px) scale(1.08);
-  }
+.bg-dot-grid {
+  background-image: radial-gradient(
+    rgba(148, 163, 184, 0.16) 1px,
+    transparent 1px
+  );
+  background-size: 28px 28px;
 }
 
-@keyframes floatReverse {
-  0%, 100% {
-    transform: translate(0px, 0px) scale(1);
-  }
-  50% {
-    transform: translate(-25px, 25px) scale(1.05);
-  }
-}
-
-@keyframes gradientShift {
+@keyframes auroraShift {
   0% {
-    background-position: 0% 50%;
+    background-position: 0% 0%;
   }
   50% {
     background-position: 100% 50%;
   }
   100% {
-    background-position: 0% 50%;
+    background-position: 30% 100%;
+  }
+}
+
+/* Floating Ambient Glow Orbs */
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(40px, -30px, 0) scale(1.12);
+  }
+}
+
+@keyframes floatDelayed {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-45px, 35px, 0) scale(1.08);
   }
 }
 
 .animate-float-slow {
-  animation: floatSlow 10s ease-in-out infinite;
+  animation: floatSlow 12s ease-in-out infinite;
 }
 
 .animate-float-delayed {
-  animation: floatReverse 13s ease-in-out infinite;
+  animation: floatDelayed 15s ease-in-out infinite;
 }
 
-.animate-gradient-text {
-  background-size: 200% 200%;
-  animation: gradientShift 5s ease infinite;
+/* Modern Glassmorphism Card + Hover Lift */
+.glass-modern {
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.65);
+  transition: transform 0.25s ease, border-color 0.25s ease,
+    box-shadow 0.25s ease;
 }
 
-/* Clean PDF Print Report */
+.glass-modern:hover {
+  border-color: rgba(34, 211, 238, 0.35);
+  box-shadow: 0 24px 60px -12px rgba(6, 182, 212, 0.2);
+}
+
+/* Button Shimmer Effect */
+.btn-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.38),
+    transparent
+  );
+  transition: transform 0.6s ease;
+}
+
+.btn-shimmer:hover::after {
+  transform: translateX(100%);
+}
+
+/* Custom Sleek Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #030712;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #06b6d4, #8b5cf6);
+  border-radius: 999px;
+}
+
+/* Print Styles for Score Card / PDF */
 @media print {
-  header,
-  footer,
   .no-print {
     display: none !important;
   }
   body {
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #000000 !important;
   }
   .print-card {
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #000000 !important;
     border: 1px solid #cbd5e1 !important;
     box-shadow: none !important;
   }
