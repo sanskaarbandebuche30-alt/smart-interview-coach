@@ -1,16 +1,38 @@
-# React + Vite
+# NextStep AI
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**AI-Powered Interview Coach, Resume & Student Career Platform**
 
-Currently, two official plugins are available:
+NextStep AI is a full-stack career preparation web app designed for students and freshers to practice real-world interviews, optimize their resumes for ATS, manage study notes, and track performance on the cloud.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+**Live Demo:** [nextstep-ai-kappa.vercel.app](https://nextstep-ai-kappa.vercel.app)  
+**Repository:** [github.com/sanskaarbandebuche30-alt/smart-interview-coach](https://github.com/sanskaarbandebuche30-alt/smart-interview-coach)
 
-## React Compiler
+---
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Key Features
 
-## Expanding the ESLint configuration
+- **Live AI Interviewer Bot:** Real-time interview experience with both **Voice and Text** input modes.
+- **Custom Mock Interviews:** Role, difficulty, and company-style based (TCS/Infosys, Product-Based, Startup) non-repeating questions generated via Gemini AI, complete with live timer and detailed scorecards.
+- **ATS Resume Checker:** Upload a PDF resume or paste text to get an instant ATS score, missing keyword insights, and improvement tips.
+- **Smart Resume Builder:** Create a clean, company-ready resume and export it directly to Print / PDF.
+- **Student Notes Hub:** Save, manage, and sync interview preparation notes securely in the cloud.
+- **Job Board & Practice:** Browse tech roles and launch a tailored mock interview in one click.
+- **Auth Gate & Cloud Analytics:** Protected routes with Google Sign-In, Firebase Firestore sync, and Recharts progress graphs.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+---
+
+## Tech Stack
+
+- **Frontend:** React, Vite, Tailwind CSS, Framer Motion, Recharts, Lucide React
+- **AI & PDF:** Google Gemini API, PDF Text Extraction
+- **Backend & Auth:** Firebase Authentication (Google OAuth), Cloud Firestore
+- **Deployment:** Vercel
+
+---
+
+## Local Setup
+
+1. **Clone the repository**
+   ```bash
+   git clone [https://github.com/sanskaarbandebuche30-alt/smart-interview-coach.git](https://github.com/sanskaarbandebuche30-alt/smart-interview-coach.git)
+   cd smart-interview-coach
