@@ -4,8 +4,6 @@ import {
   Bot,
   Play,
   BookOpen,
-  FileSearch,
-  FileText,
   Briefcase,
   ShieldCheck,
   ArrowRight,
@@ -14,9 +12,25 @@ import {
   Mic,
   TrendingUp,
   Users,
+  GraduationCap,
+  Gauge,
 } from "lucide-react";
 
 const FEATURES = [
+  {
+    icon: GraduationCap,
+    title: "Interactive AI Coach Mode",
+    desc: "Answer ke beech mein Coach Hints, Retry option, aur Side-by-Side Ideal Answer comparison ke saath step-by-step sikhein.",
+    badge: "New • Coach",
+    color: "from-amber-400 to-orange-500",
+  },
+  {
+    icon: Gauge,
+    title: "Speaking & WPM Analytics",
+    desc: "Real-time voice answers mein filler words ('um', 'uh', 'like') count karein aur apni Words Per Minute (WPM) speed track karein.",
+    badge: "Speech Coach",
+    color: "from-teal-400 to-emerald-500",
+  },
   {
     icon: Bot,
     title: "Live AI Interviewer Bot",
@@ -30,20 +44,6 @@ const FEATURES = [
     desc: "Role, difficulty aur company style (TCS, Product-Based, Startup) ke hisaab se har baar naye non-repeating questions.",
     badge: "Gemini AI",
     color: "from-violet-500 to-purple-600",
-  },
-  {
-    icon: FileSearch,
-    title: "ATS Resume Checker",
-    desc: "Apna resume upload karein aur turant ATS score, missing keywords aur recruiter-friendly feedback paayein.",
-    badge: "Instant Scan",
-    color: "from-teal-400 to-emerald-500",
-  },
-  {
-    icon: FileText,
-    title: "Smart Resume Builder",
-    desc: "Clean, company-ready format mein apna resume banayein aur seedha Print ya PDF mein download karein.",
-    badge: "PDF Export",
-    color: "from-amber-400 to-orange-500",
   },
   {
     icon: BookOpen,
@@ -77,7 +77,7 @@ const TEAM_MEMBERS = [
   {
     name: "Ayushi Parbate",
     initials: "AP",
-    role: "ATS & Builder",
+    role: "AI Coach & Analytics",
     gradient: "from-teal-400 to-emerald-500",
   },
   {
@@ -121,7 +121,7 @@ export default function LandingPage({
           className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 text-xs font-semibold backdrop-blur-xl"
         >
           <Sparkles className="w-3.5 h-3.5" />
-          NextStep AI • All-in-One Career Platform
+          NextStep AI • Interactive Interview Coach
         </motion.div>
 
         <motion.h1
@@ -142,8 +142,9 @@ export default function LandingPage({
           transition={{ delay: 0.16 }}
           className="text-slate-300 text-sm sm:text-base md:text-lg max-w-2xl mx-auto leading-relaxed"
         >
-          AI-Powered Interview Coach, Resume & Student Career Platform. Practice live voice interviews, 
-          check your ATS score, build your resume, and track your progress on the cloud.
+          Interactive AI Interview Coach & Placement Training Platform. Practice
+          live voice interviews with real-time coaching hints, WPM & filler-word
+          tracking, and cloud-synced progress analytics.
         </motion.p>
 
         <motion.div
@@ -179,7 +180,7 @@ export default function LandingPage({
             Firebase Cloud
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <TrendingUp className="w-3.5 h-3.5 text-violet-400" /> Live Score
+            <TrendingUp className="w-3.5 h-3.5 text-violet-400" /> WPM & Score
             Analytics
           </span>
         </div>
@@ -192,8 +193,7 @@ export default function LandingPage({
             Everything You Need to Crack Your Next Interview
           </h2>
           <p className="text-xs md:text-sm text-slate-400">
-            Login karein aur yeh sabhi AI-powered tools bina kisi limit ke use
-            karein.
+            Login karein aur yeh sabhi AI-powered coaching tools use karein.
           </p>
         </div>
 
@@ -265,11 +265,11 @@ export default function LandingPage({
               <CheckCircle2 className="w-4 h-4" /> Step 2
             </span>
             <h4 className="font-bold text-sm md:text-base">
-              Practice & Resume Ready Karein
+              Coach Mode & Mock Practice
             </h4>
             <p className="text-xs text-slate-400">
-              Live Bot se interview dein, ATS score badhayein aur Smart Builder
-              se resume export karein.
+              Hints ke saath answer dein, Retry karein, aur Live Bot se real-time
+              voice interview practice karein.
             </p>
           </div>
           <div className="space-y-1.5">
@@ -277,11 +277,11 @@ export default function LandingPage({
               <CheckCircle2 className="w-4 h-4" /> Step 3
             </span>
             <h4 className="font-bold text-sm md:text-base">
-              Progress Track Karein
+              Speaking & Score Track Karein
             </h4>
             <p className="text-xs text-slate-400">
-              Har session ke baad Technical aur Communication score graph
-              dekhkar improve karein.
+              Har session ke baad WPM, filler words, aur Technical/Communication
+              score graph dekhkar improve karein.
             </p>
           </div>
         </div>

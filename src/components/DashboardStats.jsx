@@ -18,12 +18,14 @@ import {
   BarChart3,
   BookOpen,
   Play,
-  FileSearch,
-  FileText,
   Sparkles,
   TrendingUp,
   Briefcase,
   Award,
+  GraduationCap,
+  Bot,
+  ArrowRight,
+  Compass,
 } from "lucide-react";
 
 function calculateStreak(historyList) {
@@ -181,6 +183,33 @@ export default function DashboardStats({
     },
   ];
 
+  const trainingModules = [
+    {
+      title: "Interactive AI Coach Mode",
+      desc: "Hints, Retry, WPM speaking speed, filler-word tracker & ideal answer comparison.",
+      badge: "New • Coach",
+      icon: GraduationCap,
+      color: "from-amber-500/20 to-orange-500/10 border-amber-400/30 text-amber-300",
+      action: () => onNavigate("coach"),
+    },
+    {
+      title: "Live AI Interviewer Bot",
+      desc: "Real-time voice & text conversational mock interview practice.",
+      badge: "Voice + Text",
+      icon: Bot,
+      color: "from-violet-500/20 to-fuchsia-500/10 border-violet-400/30 text-violet-300",
+      action: () => onNavigate("bot"),
+    },
+    {
+      title: "Custom Mock Interview",
+      desc: "Role, difficulty & company-style questions with detailed scorecard.",
+      badge: "Scorecard",
+      icon: Play,
+      color: "from-cyan-500/20 to-teal-500/10 border-cyan-400/30 text-cyan-300",
+      action: () => onNavigate("setup"),
+    },
+  ];
+
   return (
     <motion.section
       initial={{ opacity: 0, y: 14 }}
@@ -220,6 +249,20 @@ export default function DashboardStats({
             Interview
           </button>
           <button
+            onClick={() => onNavigate("coach")}
+            className="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-xs font-bold text-amber-300 flex items-center gap-1.5 cursor-pointer transition"
+          >
+            <GraduationCap className="w-3.5 h-3.5" />
+            Coach Mode
+          </button>
+          <button
+            onClick={() => onNavigate("bot")}
+            className="px-3.5 py-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/30 text-xs font-bold text-violet-300 flex items-center gap-1.5 cursor-pointer transition"
+          >
+            <Bot className="w-3.5 h-3.5" />
+            Live Bot
+          </button>
+          <button
             onClick={() => onNavigate("jobs")}
             className="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-xs font-bold text-emerald-300 flex items-center gap-1.5 cursor-pointer transition"
           >
@@ -232,20 +275,6 @@ export default function DashboardStats({
           >
             <BookOpen className="w-3.5 h-3.5 text-cyan-400" />
             Hub
-          </button>
-          <button
-            onClick={() => onNavigate("ats")}
-            className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer transition"
-          >
-            <FileSearch className="w-3.5 h-3.5 text-teal-300" />
-            ATS
-          </button>
-          <button
-            onClick={() => onNavigate("builder")}
-            className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer transition"
-          >
-            <FileText className="w-3.5 h-3.5 text-amber-300" />
-            Resume
           </button>
         </div>
       </div>
@@ -278,6 +307,55 @@ export default function DashboardStats({
             </div>
           );
         })}
+      </div>
+
+      {/* Training & Coaching Modules */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm md:text-base font-bold text-slate-100">
+            Interview Training Modules
+          </h3>
+          <button
+            onClick={() => onNavigate("features")}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-300 hover:text-cyan-200 hover:underline cursor-pointer transition"
+          >
+            <Compass className="w-3.5 h-3.5" />
+            Explore all platform features →
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {trainingModules.map((mod) => {
+            const Icon = mod.icon;
+            return (
+              <button
+                key={mod.title}
+                onClick={mod.action}
+                className={`text-left p-5 rounded-3xl bg-gradient-to-br ${mod.color} backdrop-blur-xl border hover:scale-[1.015] transition cursor-pointer flex flex-col justify-between gap-3`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="p-2.5 rounded-xl bg-black/25">
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-black/30 text-white/90">
+                    {mod.badge}
+                  </span>
+                </div>
+                <div>
+                  <h4 className="font-bold text-white text-sm md:text-base">
+                    {mod.title}
+                  </h4>
+                  <p className="text-xs text-slate-200/80 mt-1 leading-relaxed">
+                    {mod.desc}
+                  </p>
+                </div>
+                <div className="inline-flex items-center gap-1 text-xs font-semibold text-white/90 mt-1">
+                  Start Training <ArrowRight className="w-3.5 h-3.5" />
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Analytics Graphs Grid */}

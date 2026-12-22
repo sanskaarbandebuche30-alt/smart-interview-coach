@@ -25,7 +25,6 @@ import {
 } from "firebase/firestore";
 import { auth, googleProvider, db } from "./services/firebase";
 import { generateQuestions, evaluateAnswers } from "./services/gemini";
-import { extractTextFromPDF } from "./services/pdfReader";
 import { speakText, stopSpeaking, startListening } from "./utils/speech";
 import {
   getHistory,
@@ -35,8 +34,7 @@ import {
 } from "./utils/history";
 import LandingPage from "./components/LandingPage";
 import StudentHub from "./components/StudentHub";
-import ResumeATS from "./components/ResumeATS";
-import ResumeBuilder from "./components/ResumeBuilder";
+import CoachMode from "./components/CoachMode";
 import DashboardStats from "./components/DashboardStats";
 import JobVacancies from "./components/JobVacancies";
 import InterviewBot from "./components/InterviewBot";
@@ -52,7 +50,6 @@ import {
   Mic,
   MicOff,
   Volume2,
-  Upload,
   Printer,
   Briefcase,
   History,
@@ -60,13 +57,12 @@ import {
   Clock,
   Trash2,
   BookOpen,
-  FileSearch,
-  FileText,
   LogIn,
   LogOut,
   Building2,
   TrendingUp,
   Bot,
+  GraduationCap,
 } from "lucide-react";
 
 const pageVariants = {
@@ -105,12 +101,11 @@ const COMPANY_STYLES = [
 const PROTECTED_STEPS = [
   "setup",
   "bot",
+  "coach",
   "interview",
   "result",
   "history",
   "student",
-  "ats",
-  "builder",
   "jobs",
 ];
 
@@ -148,8 +143,7 @@ export default function App() {
   const [jobRole, setJobRole] = useState("Frontend Developer");
   const [difficulty, setDifficulty] = useState("Medium");
   const [companyStyle, setCompanyStyle] = useState("General Tech");
-  const [resumeText, setResumeText] = useState("");
-  const [pdfName, setPdfName] = useState("");
+  const [skillsText, setSkillsText] = useState("");
 
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -249,29 +243,13 @@ export default function App() {
     }
   };
 
-  const handlePdfUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setError("");
-    try {
-      const text = await extractTextFromPDF(file);
-      setResumeText(text);
-      setPdfName(file.name);
-    } catch (err) {
-      console.error(err);
-      setError(
-        "PDF read karne mein problem aayi. Aap text direct paste bhi kar sakte hain."
-      );
-    }
-  };
-
   const handleStart = async () => {
     setError("");
     setLoading(true);
     try {
       const previousQuestions = loadAskedQuestions();
       const qs = await generateQuestions(
-        resumeText,
+        skillsText,
         jobRole,
         difficulty,
         companyStyle,
@@ -428,14 +406,14 @@ export default function App() {
 
   const chartData = result
     ? [
-      { name: "Overall", score: result.overallScore, color: "#06b6d4" },
-      { name: "Technical", score: result.technicalScore, color: "#8b5cf6" },
-      {
-        name: "Communication",
-        score: result.communicationScore,
-        color: "#10b981",
-      },
-    ]
+        { name: "Overall", score: result.overallScore, color: "#06b6d4" },
+        { name: "Technical", score: result.technicalScore, color: "#8b5cf6" },
+        {
+          name: "Communication",
+          score: result.communicationScore,
+          color: "#10b981",
+        },
+      ]
     : [];
 
   const progressChartData = [...historyList].reverse().map((item, idx) => ({
@@ -476,7 +454,7 @@ export default function App() {
               </span>
             </h1>
             <p className="hidden sm:block text-[11px] text-slate-400 mt-0.5">
-              AI-Powered Interview Coach, Resume & Student Career Platform
+              Interactive AI Interview Coach & Placement Training Platform
             </p>
           </div>
         </button>
@@ -484,10 +462,11 @@ export default function App() {
         <nav className="flex items-center gap-1 md:gap-2">
           <button
             onClick={goHome}
-            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${step === "home"
+            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
+              step === "home"
                 ? "bg-white/15 text-white shadow-inner"
                 : "text-slate-300 hover:bg-white/10"
-              }`}
+            }`}
           >
             <Home className="w-3.5 h-3.5" />
             <span className="hidden md:inline">
@@ -497,21 +476,35 @@ export default function App() {
 
           <button
             onClick={() => navigateTo("setup")}
-            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${step === "setup" || step === "bot"
+            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
+              step === "setup" || step === "bot"
                 ? "bg-cyan-500/20 text-cyan-300 border border-cyan-400/30"
                 : "text-slate-300 hover:bg-white/10"
-              }`}
+            }`}
           >
             <Play className="w-3.5 h-3.5" />
             <span className="hidden md:inline">Interview</span>
           </button>
 
           <button
+            onClick={() => navigateTo("coach")}
+            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
+              step === "coach"
+                ? "bg-amber-500/20 text-amber-300 border border-amber-400/30"
+                : "text-slate-300 hover:bg-white/10"
+            }`}
+          >
+            <GraduationCap className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Coach</span>
+          </button>
+
+          <button
             onClick={() => navigateTo("jobs")}
-            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${step === "jobs"
+            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
+              step === "jobs"
                 ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
                 : "text-slate-300 hover:bg-white/10"
-              }`}
+            }`}
           >
             <Briefcase className="w-3.5 h-3.5" />
             <span className="hidden md:inline">Jobs</span>
@@ -519,43 +512,23 @@ export default function App() {
 
           <button
             onClick={() => navigateTo("student")}
-            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${step === "student"
+            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
+              step === "student"
                 ? "bg-sky-500/20 text-sky-300 border border-sky-400/30"
                 : "text-slate-300 hover:bg-white/10"
-              }`}
+            }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
             <span className="hidden md:inline">Hub</span>
           </button>
 
           <button
-            onClick={() => navigateTo("ats")}
-            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${step === "ats"
-                ? "bg-teal-500/20 text-teal-300 border border-teal-400/30"
-                : "text-slate-300 hover:bg-white/10"
-              }`}
-          >
-            <FileSearch className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">ATS</span>
-          </button>
-
-          <button
-            onClick={() => navigateTo("builder")}
-            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${step === "builder"
-                ? "bg-amber-500/20 text-amber-300 border border-amber-400/30"
-                : "text-slate-300 hover:bg-white/10"
-              }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Builder</span>
-          </button>
-
-          <button
             onClick={() => navigateTo("history")}
-            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${step === "history"
+            className={`px-2.5 md:px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition ${
+              step === "history"
                 ? "bg-violet-500/20 text-violet-300 border border-violet-400/30"
                 : "text-slate-300 hover:bg-white/10"
-              }`}
+            }`}
           >
             <History className="w-3.5 h-3.5" />
             <span className="hidden md:inline">History</span>
@@ -700,6 +673,19 @@ export default function App() {
             </motion.div>
           )}
 
+          {/* INTERACTIVE AI COACH MODE (Protected) */}
+          {user && step === "coach" && (
+            <motion.div
+              key="coach"
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+            >
+              <CoachMode />
+            </motion.div>
+          )}
+
           {/* LIVE AI INTERVIEWER BOT (Protected) */}
           {user && step === "bot" && (
             <motion.div
@@ -748,32 +734,6 @@ export default function App() {
             </motion.div>
           )}
 
-          {/* RESUME ATS SCORE CHECKER (Protected) */}
-          {user && step === "ats" && (
-            <motion.div
-              key="ats"
-              variants={pageVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-            >
-              <ResumeATS />
-            </motion.div>
-          )}
-
-          {/* COMPANY-STYLE RESUME BUILDER (Protected) */}
-          {user && step === "builder" && (
-            <motion.div
-              key="builder"
-              variants={pageVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-            >
-              <ResumeBuilder />
-            </motion.div>
-          )}
-
           {/* SETUP PAGE (Protected) */}
           {user && step === "setup" && (
             <motion.div
@@ -806,10 +766,11 @@ export default function App() {
                         key={role}
                         type="button"
                         onClick={() => setJobRole(role)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer transition ${jobRole === role
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer transition ${
+                          jobRole === role
                             ? "bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-sm shadow-cyan-500/20"
                             : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
-                          }`}
+                        }`}
                       >
                         {role}
                       </button>
@@ -866,36 +827,15 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="mb-5">
-                  <motion.label
-                    whileHover={{ scale: 1.01 }}
-                    whileTap={{ scale: 0.99 }}
-                    className="flex flex-col sm:flex-row items-center justify-center gap-2.5 w-full py-4 px-4 rounded-2xl border border-dashed border-cyan-400/40 bg-cyan-500/5 hover:bg-cyan-500/10 cursor-pointer text-sm text-cyan-300 transition"
-                  >
-                    <Upload className="w-5 h-5" />
-                    <span className="font-medium">
-                      {pdfName
-                        ? `Uploaded: ${pdfName}`
-                        : "Upload Resume (PDF) — Optional"}
-                    </span>
-                    <input
-                      type="file"
-                      accept="application/pdf"
-                      onChange={handlePdfUpload}
-                      className="hidden"
-                    />
-                  </motion.label>
-                </div>
-
                 <div className="mb-7">
                   <label className="block text-sm font-medium text-slate-200 mb-2">
-                    Resume Skills / Summary (Optional)
+                    Your Skills / Focus Topics (Optional)
                   </label>
                   <textarea
                     rows={4}
-                    value={resumeText}
-                    onChange={(e) => setResumeText(e.target.value)}
-                    placeholder="PDF upload karne par text auto-fill ho jayega, ya khud skills/projects paste karein..."
+                    value={skillsText}
+                    onChange={(e) => setSkillsText(e.target.value)}
+                    placeholder="e.g., React, JavaScript, Firebase, DBMS, OOPs, project summary..."
                     className="w-full px-4 py-3 rounded-xl bg-[#050a18]/90 border border-white/10 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 focus:outline-none text-sm resize-none transition"
                   />
                 </div>
@@ -920,16 +860,29 @@ export default function App() {
                   )}
                 </motion.button>
 
-                <motion.button
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.985 }}
-                  type="button"
-                  onClick={() => navigateTo("bot")}
-                  className="btn-shimmer w-full mt-3 py-3.5 rounded-2xl bg-white/5 hover:bg-violet-500/20 border border-violet-400/30 text-violet-200 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition"
-                >
-                  <Bot className="w-4 h-4" />
-                  Try Live AI Interviewer Bot (Voice + Text Input)
-                </motion.button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                  <motion.button
+                    whileHover={{ scale: 1.01 }}
+                    whileTap={{ scale: 0.985 }}
+                    type="button"
+                    onClick={() => navigateTo("coach")}
+                    className="btn-shimmer w-full py-3.5 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/30 text-amber-200 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition"
+                  >
+                    <GraduationCap className="w-4 h-4" />
+                    Practice in Coach Mode (Hints + WPM)
+                  </motion.button>
+
+                  <motion.button
+                    whileHover={{ scale: 1.01 }}
+                    whileTap={{ scale: 0.985 }}
+                    type="button"
+                    onClick={() => navigateTo("bot")}
+                    className="btn-shimmer w-full py-3.5 rounded-2xl bg-white/5 hover:bg-violet-500/20 border border-violet-400/30 text-violet-200 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition"
+                  >
+                    <Bot className="w-4 h-4" />
+                    Try Live AI Interviewer Bot
+                  </motion.button>
+                </div>
               </div>
             </motion.div>
           )}
@@ -1007,10 +960,11 @@ export default function App() {
                   whileTap={{ scale: 0.97 }}
                   onClick={toggleMic}
                   type="button"
-                  className={`px-6 py-3.5 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer ${isListening
+                  className={`px-6 py-3.5 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer ${
+                    isListening
                       ? "bg-red-500 hover:bg-red-400 text-white shadow-lg shadow-red-500/30 animate-pulse"
                       : "bg-white/5 hover:bg-white/10 text-cyan-300 border border-cyan-400/30"
-                    }`}
+                  }`}
                 >
                   {isListening ? (
                     <>
@@ -1342,7 +1296,7 @@ export default function App() {
 
       {/* Footer */}
       <footer className="no-print border-t border-white/10 bg-[#050a18]/70 backdrop-blur-xl py-5 px-4 text-center text-xs text-slate-400">
-        NextStep AI — AI-Powered Interview Coach, Resume & Student Career
+        NextStep AI — Interactive AI Interview Coach & Placement Training
         Platform • Developed by{" "}
         <span className="text-slate-200 font-medium">
           Sanskar Bandebuche, Yogita Samargade, Ayushi Parbate & Vaishnavi
